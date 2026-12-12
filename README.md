@@ -15,9 +15,12 @@ npm install && npm run dev
 
 Open http://localhost:3000. On first request the app cleans `data/service-usage.json` and loads it into `data/usage.db`.
 It rebuilds the database by itself if the JSON file or the cleaning rules change.
+On read-only hosts such as Vercel, the database goes in the system temp folder instead. It's rebuilt from the JSON, so nothing is lost.
+
+Live: https://service-health-dashboard-omega.vercel.app
 
 ```bash
-npm test          # 19 tests: data cleaning, insight rules, API filters
+npm test          # 20 tests: data cleaning, insight rules, API filters, DB fallback
 npm run build     # production build (type-checks too)
 npm run db:reset  # delete the local database; it is rebuilt on the next request
 ```
@@ -66,13 +69,14 @@ After cleaning: exactly 240 rows, 8 services × 30 days, one row each. A test pi
 
 ## How I checked it
 
-- `npm test`: 19 tests. They cover each cleaning rule on small fixtures, plus one test against the real file that asserts 240 rows, 8 × 30 days, and web-gateway's Oct 19 recovered. They also cover the insight rules (steady, worsening, tiny change, too few days) and the query layer (filters, search, validation errors).
+- `npm test`: 20 tests. They cover each cleaning rule on small fixtures, plus one test against the real file that asserts 240 rows, 8 × 30 days, and web-gateway's Oct 19 recovered. They also cover the insight rules (steady, worsening, tiny change, too few days) the query layer (filters, search, validation errors), and the read-only-filesystem fallback.
 - `npm run build`, `tsc` and `eslint` are clean.
 - In the browser: the default view, service + date filters (the URL updates), search by region, the metric tabs, the hover tooltip, clicking a row, and mobile width.
 - Three things I caught while checking and fixed:
   - The insight text and the headline p95 disagreed (a plain mean vs a traffic-weighted mean). Both now use the weighted mean.
   - The mislabelled row first produced two confusing notes (renamed, then re-assigned). It now produces one.
   - The API's `try/catch` was swallowing Next's build-time prerender signal. It now calls `await connection()` before querying.
+  - The first Vercel deploy returned "Could not load usage data". Vercel's filesystem is read-only, so the database file couldn't be created next to the code. It now falls back to the temp folder, and a test covers that.
 
 ## What I'd change with more time
 

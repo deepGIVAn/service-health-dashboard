@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { CLEANER_VERSION, cleanRecords } from "./clean";
 
@@ -66,10 +67,17 @@ const g = globalThis as unknown as { __usageDb?: DatabaseSync; __usageDbVersion?
 export function getDb() {
   if (g.__usageDb && g.__usageDbVersion === CLEANER_VERSION) return g.__usageDb;
   g.__usageDb?.close();
+  const source = process.env.USAGE_JSON ?? path.join(process.cwd(), "data", "service-usage.json");
+  const local = process.env.USAGE_DB ?? path.join(process.cwd(), "data", "usage.db");
+  try {
+    g.__usageDb = openDb(local, source);
+  } catch (e) {
+    // Serverless hosts (e.g. Vercel) mount the app read-only; only the temp dir is writable.
+    // The database is rebuilt from the JSON anyway, so a temp copy loses nothing.
+    const fallback = path.join(os.tmpdir(), "usage.db");
+    console.warn(`Could not open ${local} (${(e as Error).message}); using ${fallback}`);
+    g.__usageDb = openDb(fallback, source);
+  }
   g.__usageDbVersion = CLEANER_VERSION;
-  g.__usageDb = openDb(
-    process.env.USAGE_DB ?? path.join(process.cwd(), "data", "usage.db"),
-    process.env.USAGE_JSON ?? path.join(process.cwd(), "data", "service-usage.json"),
-  );
   return g.__usageDb;
 }

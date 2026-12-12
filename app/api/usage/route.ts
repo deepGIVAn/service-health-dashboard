@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     return Response.json(getDashboard(db, filters));
   } catch (e) {
     if (e instanceof BadRequest) return Response.json({ error: e.message }, { status: 400 });
-    console.error(e);
+    console.error("GET /api/usage failed:", e);
     return Response.json({ error: "Could not load usage data" }, { status: 500 });
   }
 }

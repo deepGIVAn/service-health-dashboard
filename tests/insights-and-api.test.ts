@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detectInsights } from "../lib/insights";
-import { openDb } from "../lib/db";
+import { getDb, openDb } from "../lib/db";
 import { BadRequest, getDashboard, listServices, parseFilters } from "../lib/queries";
 import type { UsageRow } from "../lib/types";
 
@@ -75,5 +75,17 @@ describe("API query layer on the real data", () => {
     expect(() => p("from=10/01/2026")).toThrow(/date like/);
     expect(() => p("from=2026-10-20&to=2026-10-01")).toThrow(/on or before/);
     expect(p("service=search&from=2026-10-01")).toMatchObject({ service: "search", from: "2026-10-01" });
+  });
+});
+
+describe("database location", () => {
+  it("falls back to the temp dir when the project folder is not writable (e.g. Vercel)", () => {
+    // a path *inside a file* can never be created: same failure as a read-only filesystem
+    process.env.USAGE_DB = "data/service-usage.json/usage.db";
+    try {
+      expect(listServices(getDb())).toHaveLength(8);
+    } finally {
+      delete process.env.USAGE_DB;
+    }
   });
 });
